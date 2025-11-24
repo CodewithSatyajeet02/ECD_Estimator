@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Equivalent Circulating Density (ECD) Estimator</title>
+  <link rel="icon" href="https://upload.wikimedia.org/wikipedia/en/9/91/Rajiv_Gandhi_Institute_of_Petroleum_Technology.png">
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    :root{
+      --accent:#0b72b9;
+      --bg:#0f1724;
+      --card:#0b1220;
+      --muted:#9aa8bd;
+      --glass: rgba(255,255,255,0.03);
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0; font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial;
+      background: linear-gradient(180deg, #071020 0%, #081426 50%, #0a1430 100%); color:#e6eef8; -webkit-font-smoothing:antialiased;
+      padding:28px;
+    }
+    .container{max-width:1100px;margin:0 auto}
+    header{display:flex;gap:16px;align-items:center;margin-bottom:18px}
+    .logo{width:72px;height:72px;border-radius:10px;overflow:hidden;background:var(--glass);display:flex;align-items:center;justify-content:center;padding:6px}
+    .title{font-size:20px;font-weight:700}
+    .subtitle{color:var(--muted);font-size:13px}
+
+    .grid{display:grid;grid-template-columns:360px 1fr;gap:20px}
+    .card{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));padding:18px;border-radius:12px;box-shadow:0 6px 20px rgba(2,6,23,0.6);}
+    label{display:block;font-size:13px;margin-bottom:6px;color:var(--muted)}
+    input[type=number], input[type=text], select{width:100%;padding:8px;border-radius:8px;border:1px solid rgba(255,255,255,0.06);background:transparent;color:inherit}
+    .row{display:flex;gap:8px}
+    .btn{background:var(--accent);color:white;padding:10px 12px;border-radius:8px;border:none;cursor:pointer}
+    .muted{color:var(--muted);font-size:13px}
+    .small{font-size:12px}
+    .results{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+    .pill{background:rgba(255,255,255,0.03);padding:10px;border-radius:10px;min-width:150px}
+    footer{margin-top:18px;color:var(--muted);font-size:13px;text-align:center}
+
+    /* Responsive */
+    @media (max-width:880px){.grid{grid-template-columns:1fr;}.logo{width:56px;height:56px}}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="logo"><img src="https://upload.wikimedia.org/wikipedia/en/9/91/Rajiv_Gandhi_Institute_of_Petroleum_Technology.png" alt="RGIPT" style="width:100%;height:100%;object-fit:contain"></div>
+      <div>
+        <div class="title">Equivalent Circulating Density (ECD) Estimator</div>
+        <div class="subtitle">Interactive calculator • graph analysis • professional UI</div>
+      </div>
+    </header>
+
+    <div class="grid">
+      <!-- Left: inputs -->
+      <aside class="card">
+        <h3 style="margin:0 0 8px 0">Project information</h3>
+        <p class="muted small">Team members: Satyajeet Kumar, Saloni Kumari, Saurabh Singh, Shreyansh Gupta, Shreyansh Shukla, Shruti Chaubey.</p>
+        <hr style="border:none;border-top:1px solid rgba(255,255,255,0.03);margin:12px 0">
+
+        <h4 style="margin:0 0 8px 0">Inputs</h4>
+        <label>Static Mud Weight (ppg)</label>
+        <input id="mw" type="number" step="0.01" value="9.6">
+
+        <label style="margin-top:8px">True Vertical Depth (TVD) — enter units below</label>
+        <div class="row">
+          <input id="tvd" type="number" step="0.1" value="8000">
+          <select id="tvdUnit" style="width:110px">
+            <option value="ft">ft</option>
+            <option value="m">m</option>
+          </select>
+        </div>
+
+        <label style="margin-top:8px">Annular friction coefficient (k) — simple quadratic model</label>
+        <input id="kcoef" type="number" step="0.0001" value="0.003">
+        <div class="muted small">Model: annular pressure loss (psi) ≈ k × (flow_gpm)². Use field-calibrated k for better accuracy.</div>
+
+        <label style="margin-top:8px">Flow rates to evaluate (GPM) — comma separated</label>
+        <input id="flows" type="text" value="0,100,200,300,400,500">
+
+        <div style="display:flex;gap:8px;margin-top:10px">
+          <button id="calc" class="btn">Compute ECD</button>
+          <button id="reset" class="btn" style="background:#203543">Reset</button>
+        </div>
+
+        <div class="results" id="summary">
+          <!-- result pills injected here -->
+        </div>
+
+        <hr style="border:none;border-top:1px solid rgba(255,255,255,0.03);margin:12px 0">
+        <div class="muted small">Copyright Satyajeet Kumar ( for issues : 23pe3047@rgipt.ac.in )</div>
+      </aside>
+
+      <!-- Right: chart + details -->
+      <main>
+        <div class="card" style="margin-bottom:14px">
+          <h3 style="margin:0 0 8px 0">Graph analysis — ECD vs Flow Rate</h3>
+          <canvas id="ecdChart" height="220"></canvas>
+          <div style="display:flex;gap:12px;margin-top:10px;align-items:center">
+            <div class="muted small">Using basic ECD formula: <strong>ECD = MW + (ΔP / (0.052 × TVD))</strong>, where ΔP is annular pressure loss (psi). Monitor ECD rise vs static MW.</div>
+            <button id="downloadPNG" class="btn" style="margin-left:auto">Download Chart</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3 style="margin:0 0 8px 0">Detailed results</h3>
+          <div id="tableWrap" style="overflow:auto;height:280px;padding-right:6px"></div>
+        </div>
+      </main>
+    </div>
+
+    <footer>
+      <div style="opacity:0.9">RGIPT</div>
+    </footer>
+  </div>
+
+  <script>
+    // Utility functions
+    const ftPerMeter = 3.28084;
+    const toNumber = (v, fallback=0) => { const n = Number(v); return Number.isFinite(n) ? n : fallback };
+
+    // Basic ECD calculation (explicit formula as requested):
+    // Hydrostatic pressure (psi) = 0.052 * MW(ppg) * TVD(ft)
+    // Annular loss (psi) = k * flow_gpm^2  (simple quadratic model)
+    // Total pressure (psi) = hydrostatic + annular_loss
+    // Equivalent circulating density (ppg) = MW + (annular_loss / (0.052 * TVD))
+
+    function hydrostaticPressure(mw, tvd_ft){
+      return 0.052 * mw * tvd_ft;
+    }
+    function annularLoss(k, flow_gpm){
+      return k * Math.pow(flow_gpm,2);
+    }
+    function ecdFrom(mw, tvd_ft, annular_psi){
+      const ecd = mw + (annular_psi / (0.052 * tvd_ft));
+      const hydro = hydrostaticPressure(mw,tvd_ft);
+      const total = hydro + annular_psi;
+      return {hydro, annular: annular_psi, total, ecd};
+    }
+
+    // DOM
+    const mwIn = document.getElementById('mw');
+    const tvdIn = document.getElementById('tvd');
+    const tvdUnit = document.getElementById('tvdUnit');
+    const flowsIn = document.getElementById('flows');
+    const kIn = document.getElementById('kcoef');
+    const calcBtn = document.getElementById('calc');
+    const resetBtn = document.getElementById('reset');
+    const summary = document.getElementById('summary');
+    const tableWrap = document.getElementById('tableWrap');
+    const downloadPNG = document.getElementById('downloadPNG');
+
+    // Chart setup
+    const ctx = document.getElementById('ecdChart').getContext('2d');
+    let ecdChart = new Chart(ctx, {
+      type:'line',
+      data:{labels:[],datasets:[{label:'ECD (ppg)',data:[],fill:false,tension:0.25,pointRadius:4,pointHoverRadius:6},{label:'Static MW (ppg)',data:[],borderDash:[6,4],tension:0.1,pointRadius:0}]},
+      options:{responsive:true,scales:{x:{title:{display:true,text:'Flow rate (GPM)'}},y:{title:{display:true,text:'Density (ppg)'}}},plugins:{legend:{position:'top'}}}
+    });
+
+    function parseFlows(text){
+      return text.split(',').map(s=>s.trim()).filter(s=>s!=='').map(s=>Number(s)).filter(n=>!isNaN(n));
+    }
+
+    function renderResults(mw, tvd_ft, k, flows){
+      // Summary pills
+      summary.innerHTML='';
+      const hydro = hydrostaticPressure(mw,tvd_ft);
+      const hydroPill = document.createElement('div'); hydroPill.className='pill'; hydroPill.innerHTML=`<div class="small muted">Hydrostatic pressure</div><div style="font-weight:700">${hydro.toFixed(2)} psi</div>`;
+      const tvdPill = document.createElement('div'); tvdPill.className='pill'; tvdPill.innerHTML=`<div class="small muted">TVD (ft)</div><div style="font-weight:700">${tvd_ft.toFixed(2)} ft</div>`;
+      const mwPill = document.createElement('div'); mwPill.className='pill'; mwPill.innerHTML=`<div class="small muted">Static MW</div><div style="font-weight:700">${mw.toFixed(3)} ppg</div>`;
+      summary.appendChild(mwPill); summary.appendChild(tvdPill); summary.appendChild(hydroPill);
+
+      // Table
+      const rows = [];
+      const labels = [];
+      const ecdData = [];
+      const mwLine = [];
+
+      flows.forEach(f=>{
+        const ann = annularLoss(k,f);
+        const res = ecdFrom(mw,tvd_ft,ann);
+        labels.push(String(f));
+        ecdData.push(Number(res.ecd.toFixed(4)));
+        mwLine.push(Number(mw.toFixed(4)));
+        rows.push({flow:f,annular:ann.toFixed(2),total:res.total.toFixed(2),ecd:res.ecd.toFixed(4),increasePct:((res.ecd-mw)/mw*100).toFixed(2)});
+      });
+
+      // Update chart
+      ecdChart.data.labels = labels;
+      ecdChart.data.datasets[0].data = ecdData;
+      ecdChart.data.datasets[1].data = mwLine;
+      ecdChart.update();
+
+      // Build table HTML
+      let tbl = '<table style="width:100%;border-collapse:collapse;font-size:13px"><thead><tr style="text-align:left;color:var(--muted)"><th>Flow (GPM)</th><th>Annular loss (psi)</th><th>Total pressure (psi)</th><th>ECD (ppg)</th><th>% increase vs MW</th></tr></thead><tbody>';
+      rows.forEach(r=>{
+        const warn = Math.abs(Number(r.increasePct))>5 ? 'style="background:rgba(255,50,50,0.03)"' : '';
+        tbl+=`<tr ${warn}><td>${r.flow}</td><td>${r.annular}</td><td>${r.total}</td><td>${r.ecd}</td><td>${r.increasePct}%</td></tr>`;
+      });
+      tbl += '</tbody></table>';
+      tableWrap.innerHTML = tbl;
+    }
+
+    calcBtn.addEventListener('click', ()=>{
+      try{
+        const mw = toNumber(mwIn.value,9.6);
+        let tvd = toNumber(tvdIn.value,8000);
+        const unit = tvdUnit.value;
+        if(unit==='m') tvd = tvd * ftPerMeter; // convert to ft
+        const k = toNumber(kIn.value,0.003);
+        const flows = parseFlows(flowsIn.value);
+        if(flows.length===0){ alert('Please provide at least one flow rate (comma separated)'); return }
+        renderResults(mw,tvd,k,flows);
+      }catch(err){
+        console.error('Calculation error:',err); alert('An error occurred during calculation — check console for details');
+      }
+    });
+
+    resetBtn.addEventListener('click', ()=>{
+      mwIn.value='9.6'; tvdIn.value='8000'; tvdUnit.value='ft'; kIn.value='0.003'; flowsIn.value='0,100,200,300,400,500';
+      summary.innerHTML=''; tableWrap.innerHTML=''; ecdChart.data.labels=[]; ecdChart.data.datasets.forEach(d=>d.data=[]); ecdChart.update();
+    });
+
+    // Improved download using Chart.js helper to ensure a working image
+    downloadPNG.addEventListener('click', ()=>{
+      try{
+        const url = ecdChart.toBase64Image();
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = 'ecd_chart.png';
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+      }catch(err){
+        console.error('Download error',err);
+        alert('Could not download chart image. Please right-click the chart and save image as a fallback.');
+      }
+    });
+
+    // Initialize with defaults
+    window.addEventListener('load', ()=>{ calcBtn.click(); });
+  </script>
+</body>
+</html>
